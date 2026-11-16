@@ -9,6 +9,8 @@ import {
   RefreshCw,
   ShieldCheck,
   AlertTriangle,
+  Trash2,
+  RotateCcw,
 } from "lucide-react";
 import { VOTING_CATEGORIES, CategoryKey } from "@/config/nexpo";
 
@@ -42,6 +44,9 @@ export default function AdminPage() {
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(false);
   const [toggling, setToggling] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
+  const [deviceUnlockedMsg, setDeviceUnlockedMsg] = useState(false);
 
   const fetchAdminData = useCallback(async (pwd: string) => {
     setLoading(true);
@@ -114,6 +119,35 @@ export default function AdminPage() {
     } finally {
       setToggling(false);
     }
+  };
+
+  const handleResetAllBallots = async () => {
+    setResetting(true);
+    setActionError("");
+    try {
+      const res = await fetch("/api/admin", {
+        method: "DELETE",
+        headers: { "x-admin-password": password },
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setActionError(json.error || "Failed to reset ballots.");
+        return;
+      }
+      setConfirmReset(false);
+      await fetchAdminData(password);
+    } catch {
+      setActionError("Network error while resetting ballots.");
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleResetThisDevice = () => {
+    localStorage.removeItem("nexpo_voted");
+    localStorage.removeItem("nexpo_voter_token");
+    setDeviceUnlockedMsg(true);
+    setTimeout(() => setDeviceUnlockedMsg(false), 3000);
   };
 
   const downloadFeedbackCsv = () => {
@@ -189,7 +223,7 @@ export default function AdminPage() {
   return (
     <main className="max-w-5xl mx-auto px-4 py-8 space-y-8">
       {/* Top Control Header */}
-      <header className="bg-[#2B3741] border border-[#12D3F5]/40 rounded-2xl p-6 space-y-4">
+      <header className="bg-[#2B3741] border border-[#12D3F5]/40 rounded-2xl p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5 mb-1">
@@ -219,7 +253,7 @@ export default function AdminPage() {
               type="button"
               onClick={() => fetchAdminData(password)}
               disabled={loading}
-              className="px-4 py-2.5 rounded-xl bg-[#0E1118] border border-[#F2F4F7]/20 text-sm font-mono flex items-center gap-2 hover:border-[#12D3F5]"
+              className="px-4 py-2.5 rounded-xl bg-[#0E1118] border border-[#F2F4F7]/20 text-sm font-mono flex items-center gap-2 hover:border-[#12D3F5] cursor-pointer"
             >
               <RefreshCw
                 className={`w-4 h-4 ${loading ? "animate-spin" : ""}`}
@@ -249,6 +283,57 @@ export default function AdminPage() {
                 </>
               )}
             </button>
+          </div>
+        </div>
+
+        {/* Rehearsal & Reset Controls */}
+        <div className="pt-4 border-t border-[#F2F4F7]/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleResetThisDevice}
+              className="px-3.5 py-2 rounded-xl bg-[#0E1118]/80 border border-[#F2F4F7]/20 hover:border-[#12D3F5] text-xs font-mono text-[#F2F4F7] flex items-center gap-2 cursor-pointer"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-[#12D3F5]" />
+              {deviceUnlockedMsg
+                ? "DEVICE LOCK CLEARED!"
+                : "CLEAR MY BROWSER VOTE LOCK"}
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {!confirmReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmReset(true)}
+                className="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-400/40 hover:bg-red-500/20 text-xs font-mono text-red-300 flex items-center gap-2 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                RESET ALL BALLOTS & FEEDBACK
+              </button>
+            ) : (
+              <div className="flex items-center gap-2 bg-red-500/15 border border-red-400 rounded-xl px-3 py-1.5">
+                <span className="font-mono text-xs text-red-200">
+                  Wipe all database votes?
+                </span>
+                <button
+                  type="button"
+                  onClick={handleResetAllBallots}
+                  disabled={resetting}
+                  className="px-3 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white font-mono text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {resetting ? "WIPING..." : "YES, WIPE ALL"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  disabled={resetting}
+                  className="px-2.5 py-1 rounded-lg bg-[#0E1118] text-[#F2F4F7] font-mono text-xs cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -332,7 +417,7 @@ export default function AdminPage() {
           <button
             type="button"
             onClick={downloadFeedbackCsv}
-            className="px-4 py-2.5 rounded-xl bg-[#12D3F5] text-[#0E1118] font-bold text-sm flex items-center gap-2 self-start"
+            className="px-4 py-2.5 rounded-xl bg-[#12D3F5] text-[#0E1118] font-bold text-sm flex items-center gap-2 self-start cursor-pointer"
           >
             <Download className="w-4 h-4" />
             Download CSV

@@ -84,3 +84,28 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ isVotingOpen: Boolean(isVotingOpen) });
 }
+
+export async function DELETE(req: NextRequest) {
+  if (!isAuthorized(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const dummyUuid = "00000000-0000-0000-0000-000000000000";
+
+  const [{ error: votesError }, { error: feedbackError }] = await Promise.all([
+    supabaseAdmin.from("votes").delete().neq("id", dummyUuid),
+    supabaseAdmin.from("feedback").delete().neq("id", dummyUuid),
+  ]);
+
+  if (votesError || feedbackError) {
+    console.error("Reset error:", votesError || feedbackError);
+    return NextResponse.json(
+      {
+        error: `Failed to reset data: ${(votesError || feedbackError)?.message}`,
+      },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ success: true });
+}

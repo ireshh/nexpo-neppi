@@ -1,36 +1,66 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NEXPO 2026 — NEPPI Event Voting & Feedback Platform
 
-## Getting Started
+A retro-futuristic, mobile-first web application built for **NEPPI's NEXPO** exhibition at TUAS. Attendees and passersby scan a QR code to cast anonymous votes across three award categories and submit event feedback in a single scroll, while organizers manage ballot access and live results from a protected admin dashboard.
 
-First, run the development server:
+---
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Key Features
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+* **Anonymous Mobile Ballot (`/`)**
+  * **3 Award Categories:** *Fancy Design*, *Clever Engineering*, and *Bold Marketing* (all 3 required; visitors may vote for the same team across multiple categories).
+  * **Combined Event Feedback:** Mix of required and optional `1–5` rating scales and open-ended Q&A prompts.
+  * **Duplicate Prevention:** Uses a browser `localStorage` lock paired with a unique `voter_token` enforced at the database level—zero login friction for passersby while blocking accidental repeat submissions.
+  * **Standby Lock:** Defaults to a closed standby screen before kickoff and locks immediately once voting ends.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+* **TUAS Exhibition Hall Display (`/live`)**
+  * Full-screen retro-futuristic monitor view displaying a real-time **Total Ballots Transmitted** counter (auto-syncing every 5 seconds) and a dynamic SVG QR code.
+  * Keeps team standings completely hidden until the live award ceremony.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+* **Organizer Control Center (`/admin`)**
+  * Protected by `ADMIN_PASSWORD` via server-side API headers.
+  * **Live Vote Tallies:** Ranked vote counts and percentages per category.
+  * **Manual Voting Switch:** One-click toggle to open voting at the start of NEXPO and freeze ballots the moment voting closes.
+  * **Feedback CSV Export:** Download all visitor ratings and text responses as a `.csv` file.
+  * **Rehearsal & Reset Tools:** Built-in *Clear My Browser Vote Lock* button and a two-step *Reset All Ballots & Feedback* wipe control for pre-event dry runs.
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## Tech Stack & Design System
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+* **Framework:** Next.js 16 (App Router, TypeScript)
+* **Styling:** Tailwind CSS (`Space Grotesk` + `JetBrains Mono`)
+* **Database:** Supabase (PostgreSQL with Row Level Security enabled; queried strictly server-side via `service_role`)
+* **Hosting:** Vercel
+* **Utilities:** `lucide-react`, `qrcode.react`
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Retro-Futurism Color Palette
+| Token | Hex | Usage |
+| :--- | :--- | :--- |
+| Deep Space Navy | `#0E1118` | Primary background canvas |
+| Slate Metal | `#2B3741` | Cards, containers, input borders |
+| Electric Cyan | `#12D3F5` | Headers, section tags, rating controls |
+| Acid Lime | `#B5EC16` | Selected team pills, primary CTAs, live counters |
+| Crisp Off-White | `#F2F4F7` | Body text and high-contrast QR backing |
 
-## Deploy on Vercel
+---
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project Structure
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```text
+src/
+├── app/
+│   ├── api/
+│   │   ├── admin/route.ts    # Protected GET (tallies/feedback), POST (open/close toggle), DELETE (reset)
+│   │   ├── status/route.ts   # Public live ballot count & open/closed status
+│   │   └── vote/route.ts     # Ballot & feedback validation + Supabase insert
+│   ├── admin/page.tsx        # Organizer dashboard & CSV exporter
+│   ├── live/page.tsx         # TUAS hall screen with live counter & QR code
+│   ├── globals.css           # Theme variables & retro checkerboard utility
+│   ├── layout.tsx            # Root layout & Google Fonts
+│   └── page.tsx              # Public mobile voting & feedback form
+├── components/
+│   └── RobotMascot.tsx       # Custom retro-futuristic robot SVG mascot
+├── config/
+│   └── nexpo.ts              # Editable team names, categories, and feedback questions
+└── lib/
+    └── supabaseAdmin.ts      # Server-only Supabase client

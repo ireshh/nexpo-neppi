@@ -2,8 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
 import { TEAMS } from "@/config/nexpo";
 
-export const dynamic = "force-dynamic";
-
 function isAuthorized(req: NextRequest): boolean {
   const provided = req.headers.get("x-admin-password");
   return Boolean(provided && provided === process.env.ADMIN_PASSWORD);
@@ -25,7 +23,7 @@ export async function GET(req: NextRequest) {
         .from("event_settings")
         .select("is_voting_open")
         .eq("id", 1)
-        .single(),
+        .maybeSingle(),
     ]);
 
   const allVotes = votes ?? [];
@@ -51,7 +49,7 @@ export async function GET(req: NextRequest) {
   };
 
   return NextResponse.json({
-    isVotingOpen: settings?.is_voting_open ?? true,
+    isVotingOpen: settings?.is_voting_open ?? false,
     totalVotes: allVotes.length,
     tallies: {
       fancy_design: tallyCategory("fancy_design"),
@@ -71,12 +69,15 @@ export async function POST(req: NextRequest) {
 
   const { error } = await supabaseAdmin
     .from("event_settings")
-    .update({ is_voting_open: Boolean(isVotingOpen) })
-    .eq("id", 1);
+    .upsert(
+      { id: 1, is_voting_open: Boolean(isVotingOpen) },
+      { onConflict: "id" }
+    );
 
   if (error) {
+    console.error("Admin toggle error:", error);
     return NextResponse.json(
-      { error: "Failed to update voting status" },
+      { error: `Database error: ${error.message}` },
       { status: 500 }
     );
   }

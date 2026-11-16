@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Lock,
   Unlock,
@@ -11,8 +11,14 @@ import {
   AlertTriangle,
   Trash2,
   RotateCcw,
+  BarChart3,
+  MessageSquare,
 } from "lucide-react";
-import { VOTING_CATEGORIES, CategoryKey } from "@/config/nexpo";
+import {
+  VOTING_CATEGORIES,
+  FEEDBACK_QUESTIONS,
+  CategoryKey,
+} from "@/config/nexpo";
 
 interface TallyItem {
   id: string;
@@ -34,6 +40,22 @@ interface AdminData {
   totalVotes: number;
   tallies: Record<CategoryKey, TallyItem[]>;
   feedback: FeedbackRow[];
+}
+
+function calculateRatingStats(ratings: number[]) {
+  const count = ratings.length;
+  const average =
+    count > 0
+      ? (ratings.reduce((sum, val) => sum + val, 0) / count).toFixed(1)
+      : "—";
+
+  const distribution = [5, 4, 3, 2, 1].map((score) => {
+    const scoreCount = ratings.filter((r) => r === score).length;
+    const pct = count > 0 ? Math.round((scoreCount / count) * 100) : 0;
+    return { score, count: scoreCount, pct };
+  });
+
+  return { count, average, distribution };
 }
 
 export default function AdminPage() {
@@ -84,6 +106,31 @@ export default function AdminPage() {
       fetchAdminData(saved);
     }
   }, [fetchAdminData]);
+
+  const feedbackStats = useMemo(() => {
+    const rows = data?.feedback ?? [];
+    const q1Ratings = rows
+      .map((r) => r.rating_q1)
+      .filter((n): n is number => typeof n === "number");
+    const q2Ratings = rows
+      .map((r) => r.rating_q2)
+      .filter((n): n is number => typeof n === "number");
+
+    const textQ1Count = rows.filter(
+      (r) => r.text_q1 && r.text_q1.trim() !== "" && r.text_q1 !== "N/A"
+    ).length;
+    const textQ2Count = rows.filter(
+      (r) => r.text_q2 && r.text_q2.trim() !== ""
+    ).length;
+
+    return {
+      totalResponses: rows.length,
+      q1: calculateRatingStats(q1Ratings),
+      q2: calculateRatingStats(q2Ratings),
+      textQ1Count,
+      textQ2Count,
+    };
+  }, [data?.feedback]);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
@@ -403,16 +450,19 @@ export default function AdminPage() {
         })}
       </section>
 
-      {/* Feedback Responses */}
-      <section className="bg-[#2B3741]/70 border border-[#F2F4F7]/15 rounded-2xl p-6 space-y-4">
+      {/* Feedback Tally & Responses */}
+      <section className="bg-[#2B3741]/70 border border-[#F2F4F7]/15 rounded-2xl p-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold">
-              Event Feedback ({data?.feedback.length ?? 0})
-            </h2>
-            <p className="text-xs text-[#F2F4F7]/70">
-              Export all responses for Unna & Lucas.
-            </p>
+          <div className="flex items-center gap-2.5">
+            <BarChart3 className="w-6 h-6 text-[#12D3F5]" />
+            <div>
+              <h2 className="text-xl font-bold">
+                Event Feedback & Analytics ({feedbackStats.totalResponses})
+              </h2>
+              <p className="text-xs text-[#F2F4F7]/70">
+                Live score breakdowns and written responses for Unna & Lucas.
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -424,51 +474,164 @@ export default function AdminPage() {
           </button>
         </div>
 
-        <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
-          {data?.feedback.length === 0 && (
-            <p className="text-sm text-[#F2F4F7]/60">
-              No feedback submitted yet.
-            </p>
-          )}
-          {data?.feedback.map((item) => (
+        {/* Summary KPI Strip */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4">
+            <span className="font-mono text-[11px] uppercase text-[#12D3F5] block">
+              Q1 AVG SCORE
+            </span>
+            <span className="font-mono text-2xl font-bold text-[#B5EC16] mt-1 block">
+              {feedbackStats.q1.average}
+              <span className="text-sm text-[#F2F4F7]/50"> / 5</span>
+            </span>
+            <span className="font-mono text-[11px] text-[#F2F4F7]/50">
+              {feedbackStats.q1.count} ratings
+            </span>
+          </div>
+
+          <div className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4">
+            <span className="font-mono text-[11px] uppercase text-[#12D3F5] block">
+              Q2 AVG SCORE
+            </span>
+            <span className="font-mono text-2xl font-bold text-[#B5EC16] mt-1 block">
+              {feedbackStats.q2.average}
+              <span className="text-sm text-[#F2F4F7]/50"> / 5</span>
+            </span>
+            <span className="font-mono text-[11px] text-[#F2F4F7]/50">
+              {feedbackStats.q2.count} optional ratings
+            </span>
+          </div>
+
+          <div className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4">
+            <span className="font-mono text-[11px] uppercase text-[#12D3F5] block">
+              Q1 COMMENTS
+            </span>
+            <span className="font-mono text-2xl font-bold text-[#F2F4F7] mt-1 block">
+              {feedbackStats.textQ1Count}
+            </span>
+            <span className="font-mono text-[11px] text-[#F2F4F7]/50">
+              event highlights
+            </span>
+          </div>
+
+          <div className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4">
+            <span className="font-mono text-[11px] uppercase text-[#12D3F5] block">
+              Q2 IDEAS
+            </span>
+            <span className="font-mono text-2xl font-bold text-[#F2F4F7] mt-1 block">
+              {feedbackStats.textQ2Count}
+            </span>
+            <span className="font-mono text-[11px] text-[#F2F4F7]/50">
+              optional suggestions
+            </span>
+          </div>
+        </div>
+
+        {/* Rating Distribution Bars */}
+        <div className="grid md:grid-cols-2 gap-4">
+          {[
+            {
+              tag: "RATING Q1",
+              label: FEEDBACK_QUESTIONS.rating_q1.label,
+              stats: feedbackStats.q1,
+            },
+            {
+              tag: "RATING Q2",
+              label: FEEDBACK_QUESTIONS.rating_q2.label,
+              stats: feedbackStats.q2,
+            },
+          ].map((block) => (
             <div
-              key={item.id}
-              className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4 space-y-2 text-sm"
+              key={block.tag}
+              className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4 space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#12D3F5]">
-                <span>
-                  Q1 Rating:{" "}
-                  <strong className="text-[#B5EC16]">{item.rating_q1}/5</strong>
-                  {item.rating_q2 !== null && (
-                    <>
-                      {" "}
-                      • Q2 Rating:{" "}
-                      <strong className="text-[#B5EC16]">
-                        {item.rating_q2}/5
-                      </strong>
-                    </>
-                  )}
-                </span>
-                <span className="text-[#F2F4F7]/50">
-                  {new Date(item.created_at).toLocaleTimeString()}
-                </span>
-              </div>
-              <p className="text-[#F2F4F7]">
-                <span className="font-mono text-xs text-[#F2F4F7]/50 mr-2">
-                  Q1:
-                </span>
-                {item.text_q1}
-              </p>
-              {item.text_q2 && (
-                <p className="text-[#F2F4F7]/85">
-                  <span className="font-mono text-xs text-[#F2F4F7]/50 mr-2">
-                    Q2:
+              <div>
+                <div className="flex items-center justify-between font-mono text-xs text-[#12D3F5]">
+                  <span>{block.tag}</span>
+                  <span>
+                    AVG: <strong className="text-[#B5EC16]">{block.stats.average}/5</strong>
                   </span>
-                  {item.text_q2}
+                </div>
+                <p className="text-xs text-[#F2F4F7]/85 mt-1 line-clamp-2">
+                  {block.label}
                 </p>
-              )}
+              </div>
+
+              <div className="space-y-2">
+                {block.stats.distribution.map((row) => (
+                  <div key={row.score} className="flex items-center gap-2.5 text-xs font-mono">
+                    <span className="w-6 text-[#F2F4F7]/80 font-bold">
+                      {row.score}★
+                    </span>
+                    <div className="flex-1 h-2.5 bg-[#2B3741] rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-[#12D3F5] rounded-full transition-all duration-300"
+                        style={{ width: `${row.pct}%` }}
+                      />
+                    </div>
+                    <span className="w-16 text-right text-[#F2F4F7]/70 tabular-nums">
+                      {row.count} ({row.pct}%)
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           ))}
+        </div>
+
+        {/* Individual Written Comments */}
+        <div className="space-y-3 pt-2 border-t border-[#F2F4F7]/10">
+          <div className="flex items-center gap-2 font-mono text-xs uppercase text-[#12D3F5]">
+            <MessageSquare className="w-4 h-4" />
+            <span>WRITTEN RESPONSES ({data?.feedback.length ?? 0})</span>
+          </div>
+
+          <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
+            {data?.feedback.length === 0 && (
+              <p className="text-sm text-[#F2F4F7]/60">
+                No feedback submitted yet.
+              </p>
+            )}
+            {data?.feedback.map((item) => (
+              <div
+                key={item.id}
+                className="bg-[#0E1118]/80 border border-[#F2F4F7]/10 rounded-xl p-4 space-y-2 text-sm"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-[#12D3F5]">
+                  <span>
+                    Q1 Rating:{" "}
+                    <strong className="text-[#B5EC16]">{item.rating_q1}/5</strong>
+                    {item.rating_q2 !== null && (
+                      <>
+                        {" "}
+                        • Q2 Rating:{" "}
+                        <strong className="text-[#B5EC16]">
+                          {item.rating_q2}/5
+                        </strong>
+                      </>
+                    )}
+                  </span>
+                  <span className="text-[#F2F4F7]/50">
+                    {new Date(item.created_at).toLocaleTimeString()}
+                  </span>
+                </div>
+                <p className="text-[#F2F4F7]">
+                  <span className="font-mono text-xs text-[#F2F4F7]/50 mr-2">
+                    Q1:
+                  </span>
+                  {item.text_q1}
+                </p>
+                {item.text_q2 && (
+                  <p className="text-[#F2F4F7]/85">
+                    <span className="font-mono text-xs text-[#F2F4F7]/50 mr-2">
+                      Q2:
+                    </span>
+                    {item.text_q2}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </main>

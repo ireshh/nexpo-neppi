@@ -64,3 +64,81 @@ src/
 │   └── nexpo.ts              # Editable team names, categories, and feedback questions
 └── lib/
     └── supabaseAdmin.ts      # Server-only Supabase client
+```
+
+
+## Customizing Content Before the Event
+
+1. **Team Names & Feedback Questions:** Edit `src/config/nexpo.ts` to replace placeholder names (`Team 1`–`Team 10`) with official team names or update the feedback prompts.
+2. **Final Robot Artwork:** Drop the final mascot asset into `public/` (e.g., `public/robot.png`) and replace `<RobotMascot />` in `src/app/page.tsx` and `src/app/live/page.tsx`.
+3. Push changes to `main`—Vercel will rebuild and deploy automatically within ~30 seconds.
+
+---
+
+## Local Development Setup
+
+1. **Clone the repository and install dependencies:**
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/nexpo-neppi.git
+   cd nexpo-neppi
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Create a `.env.local` file in the project root:
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
+   SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+   ADMIN_PASSWORD=your_chosen_admin_password
+   ```
+   *(Add the exact same three variables in Vercel under **Project Settings → Environment Variables**.)*
+
+3. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open `http://localhost:3000` for the ballot, `http://localhost:3000/live` for the hall monitor, and `http://localhost:3000/admin` for the control panel.
+
+---
+
+## Database Schema (Supabase SQL)
+
+```sql
+CREATE TABLE votes (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  fancy_design TEXT NOT NULL,
+  clever_engineering TEXT NOT NULL,
+  bold_marketing TEXT NOT NULL,
+  voter_token TEXT UNIQUE NOT NULL
+);
+
+CREATE TABLE feedback (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  created_at TIMESTAMPTZ DEFAULT now() NOT NULL,
+  rating_q1 INT NOT NULL CHECK (rating_q1 BETWEEN 1 AND 5),
+  rating_q2 INT CHECK (rating_q2 BETWEEN 1 AND 5),
+  text_q1 TEXT NOT NULL,
+  text_q2 TEXT
+);
+
+CREATE TABLE event_settings (
+  id INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  is_voting_open BOOLEAN DEFAULT false NOT NULL
+);
+
+INSERT INTO event_settings (id, is_voting_open) VALUES (1, false);
+
+ALTER TABLE votes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE event_settings ENABLE ROW LEVEL SECURITY;
+```
+
+---
+
+## Event-Day Runbook
+
+1. **Before Doors Open:** Log into `/admin`, click **Reset All Ballots & Feedback → Yes, Wipe All** to clear any rehearsal data, and verify status reads `STATUS: CLOSED`.
+2. **Hall Screens:** Open `/live` in full-screen mode (`F11` / `Cmd + Ctrl + F`) on the TUAS display monitors.
+3. **Kickoff:** Click **Open Voting for Event** in `/admin` to unlock ballots for visitors.
+4. **Award Ceremony:** Click **Close Voting Now** in `/admin` to freeze incoming votes, read off the category winners from the leaderboard, and click **Download CSV** to archive visitor feedback.

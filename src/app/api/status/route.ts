@@ -1,5 +1,6 @@
 import { NextResponse, connection } from "next/server";
 import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { resolveFeedbackConfig } from "@/config/nexpo";
 
 export async function GET() {
   await connection();
@@ -8,7 +9,7 @@ export async function GET() {
     await Promise.all([
       supabaseAdmin
         .from("event_settings")
-        .select("is_voting_open")
+        .select("is_voting_open, feedback_config")
         .eq("id", 1)
         .maybeSingle(),
       supabaseAdmin.from("votes").select("*", { count: "exact", head: true }),
@@ -24,5 +25,6 @@ export async function GET() {
   return NextResponse.json({
     isVotingOpen: settings?.is_voting_open ?? false,
     totalVotes: count ?? 0,
+    feedbackConfig: resolveFeedbackConfig(settings?.feedback_config),
   });
 }

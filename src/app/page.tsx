@@ -5,7 +5,8 @@ import { CheckCircle2, Lock, Send, AlertTriangle } from "lucide-react";
 import {
   TEAMS,
   VOTING_CATEGORIES,
-  FEEDBACK_QUESTIONS,
+  DEFAULT_FEEDBACK_CONFIG,
+  FeedbackConfig,
   CategoryKey,
 } from "@/config/nexpo";
 import { RobotMascot } from "@/components/RobotMascot";
@@ -25,6 +26,9 @@ export default function VotingPage() {
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [isVotingOpen, setIsVotingOpen] = useState(false);
   const [alreadyVoted, setAlreadyVoted] = useState(false);
+  const [feedbackConfig, setFeedbackConfig] = useState<FeedbackConfig>(
+    DEFAULT_FEEDBACK_CONFIG
+  );
 
   const [votes, setVotes] = useState<Record<CategoryKey, string>>({
     fancy_design: "",
@@ -32,10 +36,8 @@ export default function VotingPage() {
     bold_marketing: "",
   });
 
-  const [ratingQ1, setRatingQ1] = useState<number | null>(null);
-  const [ratingQ2, setRatingQ2] = useState<number | null>(null);
-  const [textQ1, setTextQ1] = useState("");
-  const [textQ2, setTextQ2] = useState("");
+  const [ratings, setRatings] = useState<Record<string, number>>({});
+  const [texts, setTexts] = useState<Record<string, string>>({});
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,13 +53,51 @@ export default function VotingPage() {
         if (typeof data.isVotingOpen === "boolean") {
           setIsVotingOpen(data.isVotingOpen);
         }
+        if (data.feedbackConfig) {
+          const cfg: FeedbackConfig = data.feedbackConfig;
+          setFeedbackConfig(cfg);
+
+          // Pre-fill required sliders to the midpoint so they are ready to drag
+          const midpoint = Math.ceil(cfg.ratingScale / 2);
+          const initialRatings: Record<string, number> = {};
+          cfg.ratingQuestions.forEach((q) => {
+            if (q.required) {
+              initialRatings[q.id] = midpoint;
+            }
+          });
+          setRatings(initialRatings);
+        }
       })
       .catch(() => {})
       .finally(() => setLoadingStatus(false));
   }, []);
 
+  const scaleNumbers = Array.from(
+    { length: feedbackConfig.ratingScale },
+    (_, i) => i + 1
+  );
+  const midpoint = Math.ceil(feedbackConfig.ratingScale / 2);
+
   const handleSelectTeam = (category: CategoryKey, teamId: string) => {
     setVotes((prev) => ({ ...prev, [category]: teamId }));
+    setErrorMsg(null);
+  };
+
+  const handleRatingChange = (questionId: string, value: number) => {
+    setRatings((prev) => ({ ...prev, [questionId]: value }));
+    setErrorMsg(null);
+  };
+
+  const handleClearOptionalRating = (questionId: string) => {
+    setRatings((prev) => {
+      const copy = { ...prev };
+      delete copy[questionId];
+      return copy;
+    });
+  };
+
+  const handleTextChange = (questionId: string, value: string) => {
+    setTexts((prev) => ({ ...prev, [questionId]: value }));
     setErrorMsg(null);
   };
 
@@ -66,18 +106,24 @@ export default function VotingPage() {
     setErrorMsg(null);
 
     if (!votes.fancy_design || !votes.clever_engineering || !votes.bold_marketing) {
-      setErrorMsg("Please select a team for all 3 award categories before submitting.");
+      setErrorMsg(
+        "Please select a team for all 3 award categories before submitting."
+      );
       return;
     }
 
-    if (!ratingQ1) {
-      setErrorMsg("Please select a 1–5 rating for the required feedback question.");
-      return;
+    for (const q of feedbackConfig.ratingQuestions) {
+      if (q.required && typeof ratings[q.id] !== "number") {
+        setErrorMsg(`Please provide a rating for: "${q.label}"`);
+        return;
+      }
     }
 
-    if (FEEDBACK_QUESTIONS.text_q1.required && !textQ1.trim()) {
-      setErrorMsg("Please answer the required feedback question.");
-      return;
+    for (const q of feedbackConfig.textQuestions) {
+      if (q.required && !texts[q.id]?.trim()) {
+        setErrorMsg(`Please answer the required question: "${q.label}"`);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -89,10 +135,8 @@ export default function VotingPage() {
         body: JSON.stringify({
           ...votes,
           voter_token,
-          rating_q1: ratingQ1,
-          rating_q2: ratingQ2,
-          text_q1: textQ1,
-          text_q2: textQ2,
+          ratings,
+          texts,
         }),
       });
 
@@ -245,97 +289,178 @@ export default function VotingPage() {
           </div>
 
           {/* PART 2: EVENT FEEDBACK */}
-          <div className="space-y-5">
-            <div className="border-b border-[#2B3741] pb-2">
-              <h2 className="font-mono text-sm uppercase tracking-wider text-[#12D3F5]">
-                02 // NEXPO EVENT FEEDBACK
-              </h2>
+          {(feedbackConfig.ratingQuestions.length > 0 ||
+            feedbackConfig.textQuestions.length > 0) && (
+            <div className="space-y-5">
+              <div className="border-b border-[#2B3741] pb-2">
+                <h2 className="font-mono text-sm uppercase tracking-wider text-[#12D3F5]">
+                  02 // NEXPO EVENT FEEDBACK
+                </h2>
+              </div>
+
+              <section className="bg-[#2B3741]/70 border border-[#F2F4F7]/15 rounded-2xl p-5 space-y-6">
+                {/* Dynamic Retro Sliders */}
+                {feedbackConfig.ratingQuestions.map((q) => {
+                  const currentVal = ratings[q.id];
+                  const isRated = typeof currentVal === "number";
+                  const sliderValue = isRated ? currentVal : midpoint;
+                  const fillPercent =
+                    ((sliderValue - 1) / (feedbackConfig.ratingScale - 1)) * 100;
+
+                  return (
+                    <div
+                      key={q.id}
+                      className="bg-[#0E1118]/60 border border-[#F2F4F7]/10 rounded-xl p-4 space-y-4"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <label
+                          htmlFor={`slider-${q.id}`}
+                          className="block text-sm font-semibold text-[#F2F4F7]"
+                        >
+                          {q.label}{" "}
+                          {q.required ? (
+                            <span className="text-[#B5EC16]">*</span>
+                          ) : (
+                            <span className="text-xs font-normal text-[#F2F4F7]/50">
+                              (Optional)
+                            </span>
+                          )}
+                        </label>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          {isRated ? (
+                            <span className="font-mono text-sm font-bold px-2.5 py-1 rounded-lg bg-[#12D3F5]/15 text-[#B5EC16] border border-[#12D3F5]/40 tabular-nums">
+                              {currentVal} / {feedbackConfig.ratingScale}
+                            </span>
+                          ) : (
+                            <span className="font-mono text-xs px-2.5 py-1 rounded-lg bg-[#2B3741]/60 text-[#F2F4F7]/60">
+                              Slide to rate
+                            </span>
+                          )}
+
+                          {!q.required && isRated && (
+                            <button
+                              type="button"
+                              onClick={() => handleClearOptionalRating(q.id)}
+                              className="font-mono text-[11px] text-[#F2F4F7]/50 hover:text-red-300 underline cursor-pointer"
+                            >
+                              Clear
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Custom Visual Track + Invisible Native Range Input */}
+                      <div>
+                        <div className="relative h-8 flex items-center select-none">
+                          {/* Track Background */}
+                          <div className="w-full mx-3 h-3 rounded-full bg-[#2B3741] relative">
+                            {/* Active Cyan-to-Lime Fill */}
+                            <div
+                              className="h-full rounded-full transition-all duration-75"
+                              style={{
+                                width: `${isRated ? fillPercent : 0}%`,
+                                background:
+                                  "linear-gradient(90deg, #12D3F5 0%, #B5EC16 100%)",
+                              }}
+                            />
+
+                            {/* Custom Retro Thumb */}
+                            <div
+                              className={`w-6 h-6 rounded-lg absolute top-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center transition-all duration-75 ${
+                                isRated
+                                  ? "bg-[#B5EC16] border-2 border-[#0E1118] shadow-[0_0_14px_rgba(181,236,22,0.65)]"
+                                  : "bg-[#2B3741] border-2 border-[#12D3F5]"
+                              }`}
+                              style={{ left: `${fillPercent}%` }}
+                            >
+                              <span
+                                className={`w-1 h-2.5 rounded-full ${
+                                  isRated ? "bg-[#0E1118]" : "bg-[#12D3F5]"
+                                }`}
+                              />
+                            </div>
+                          </div>
+
+                          {/* Full-width Native Range Overlay for Drag/Touch/Keyboard */}
+                          <input
+                            id={`slider-${q.id}`}
+                            type="range"
+                            min={1}
+                            max={feedbackConfig.ratingScale}
+                            step={1}
+                            value={sliderValue}
+                            onChange={(e) =>
+                              handleRatingChange(q.id, Number(e.target.value))
+                            }
+                            onPointerDown={() => {
+                              if (!isRated) {
+                                handleRatingChange(q.id, sliderValue);
+                              }
+                            }}
+                            className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10 m-0"
+                          />
+                        </div>
+
+                        {/* Aligned Clickable Tick Numbers */}
+                        <div className="relative h-5 mx-3 mt-1">
+                          {scaleNumbers.map((num) => {
+                            const leftPct =
+                              ((num - 1) / (feedbackConfig.ratingScale - 1)) *
+                              100;
+                            const isCurrent = isRated && currentVal === num;
+
+                            return (
+                              <button
+                                key={num}
+                                type="button"
+                                onClick={() => handleRatingChange(q.id, num)}
+                                style={{ left: `${leftPct}%` }}
+                                className={`absolute -translate-x-1/2 font-mono text-xs px-1.5 py-0.5 rounded transition-colors cursor-pointer ${
+                                  isCurrent
+                                    ? "text-[#B5EC16] font-bold"
+                                    : "text-[#F2F4F7]/60 hover:text-[#12D3F5]"
+                                }`}
+                              >
+                                {num}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Dynamic Open-Ended Text Questions */}
+                {feedbackConfig.textQuestions.map((q) => (
+                  <div key={q.id}>
+                    <label
+                      htmlFor={`text-${q.id}`}
+                      className="block text-sm font-semibold text-[#F2F4F7] mb-2"
+                    >
+                      {q.label}{" "}
+                      {q.required ? (
+                        <span className="text-[#B5EC16]">*</span>
+                      ) : (
+                        <span className="text-xs font-normal text-[#F2F4F7]/50">
+                          (Optional)
+                        </span>
+                      )}
+                    </label>
+                    <textarea
+                      id={`text-${q.id}`}
+                      rows={q.required ? 3 : 2}
+                      value={texts[q.id] ?? ""}
+                      onChange={(e) => handleTextChange(q.id, e.target.value)}
+                      placeholder={q.placeholder}
+                      className="w-full rounded-xl bg-[#0E1118] border border-[#F2F4F7]/20 p-3 text-sm text-[#F2F4F7] placeholder:text-[#F2F4F7]/40 focus:outline-none focus:border-[#12D3F5]"
+                    />
+                  </div>
+                ))}
+              </section>
             </div>
-
-            <section className="bg-[#2B3741]/70 border border-[#F2F4F7]/15 rounded-2xl p-5 space-y-6">
-              {/* Rating Q1 (Required) */}
-              <div>
-                <label className="block text-sm font-semibold text-[#F2F4F7] mb-2">
-                  {FEEDBACK_QUESTIONS.rating_q1.label}{" "}
-                  <span className="text-[#B5EC16]">*</span>
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[1, 2, 3, 4, 5].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setRatingQ1(num)}
-                      className={`py-3 rounded-xl font-mono font-bold text-base border transition-all ${
-                        ratingQ1 === num
-                          ? "bg-[#12D3F5] text-[#0E1118] border-[#12D3F5]"
-                          : "bg-[#0E1118]/80 text-[#F2F4F7] border-[#F2F4F7]/15 hover:border-[#12D3F5]"
-                      }`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-                <div className="flex justify-between font-mono text-[11px] text-[#F2F4F7]/50 mt-1.5 px-1">
-                  <span>1 = Low</span>
-                  <span>5 = Awesome</span>
-                </div>
-              </div>
-
-              {/* Rating Q2 (Optional) */}
-              <div>
-                <label className="block text-sm font-semibold text-[#F2F4F7] mb-2">
-                  {FEEDBACK_QUESTIONS.rating_q2.label}
-                </label>
-                <div className="grid grid-cols-5 gap-2">
-                  {[1, 2, 3, 4, 5].map((num) => (
-                    <button
-                      key={num}
-                      type="button"
-                      onClick={() => setRatingQ2(ratingQ2 === num ? null : num)}
-                      className={`py-3 rounded-xl font-mono font-bold text-base border transition-all ${
-                        ratingQ2 === num
-                          ? "bg-[#12D3F5] text-[#0E1118] border-[#12D3F5]"
-                          : "bg-[#0E1118]/80 text-[#F2F4F7] border-[#F2F4F7]/15 hover:border-[#12D3F5]"
-                      }`}
-                    >
-                      {num}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Text Q1 (Required) */}
-              <div>
-                <label className="block text-sm font-semibold text-[#F2F4F7] mb-2">
-                  {FEEDBACK_QUESTIONS.text_q1.label}{" "}
-                  {FEEDBACK_QUESTIONS.text_q1.required && (
-                    <span className="text-[#B5EC16]">*</span>
-                  )}
-                </label>
-                <textarea
-                  rows={3}
-                  value={textQ1}
-                  onChange={(e) => setTextQ1(e.target.value)}
-                  placeholder={FEEDBACK_QUESTIONS.text_q1.placeholder}
-                  className="w-full rounded-xl bg-[#0E1118] border border-[#F2F4F7]/20 p-3 text-sm text-[#F2F4F7] placeholder:text-[#F2F4F7]/40 focus:outline-none focus:border-[#12D3F5]"
-                />
-              </div>
-
-              {/* Text Q2 (Optional) */}
-              <div>
-                <label className="block text-sm font-semibold text-[#F2F4F7] mb-2">
-                  {FEEDBACK_QUESTIONS.text_q2.label}
-                </label>
-                <textarea
-                  rows={2}
-                  value={textQ2}
-                  onChange={(e) => setTextQ2(e.target.value)}
-                  placeholder={FEEDBACK_QUESTIONS.text_q2.placeholder}
-                  className="w-full rounded-xl bg-[#0E1118] border border-[#F2F4F7]/20 p-3 text-sm text-[#F2F4F7] placeholder:text-[#F2F4F7]/40 focus:outline-none focus:border-[#12D3F5]"
-                />
-              </div>
-            </section>
-          </div>
+          )}
 
           {/* Error Banner */}
           {errorMsg && (

@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { Radio, Lock } from "lucide-react";
-import { RobotMascot } from "@/components/RobotMascot";
 
 export default function LiveMonitorPage() {
   const [totalVotes, setTotalVotes] = useState<number>(0);
@@ -34,13 +33,17 @@ export default function LiveMonitorPage() {
       {/* Top Bar */}
       <header className="flex items-center justify-between border-b border-[#2B3741] pb-6">
         <div className="flex items-center gap-5">
-          <RobotMascot className="w-16 h-20" />
+          <img
+                src="/nexpo-bot.png"
+                alt="NEXPO Robot"
+                className="w-28 h-32 object-contain"
+              />
           <div>
             <p className="font-mono text-sm tracking-widest text-[#12D3F5]">
               NEPPI // TUAS EXHIBITION HALL
             </p>
             <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
-              NEXPO<span className="text-[#B5EC16]">26</span>
+              NEXPO<span className="text-[#B5EC16]">2026</span>
             </h1>
           </div>
         </div>

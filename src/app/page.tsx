@@ -9,7 +9,6 @@ import {
   FeedbackConfig,
   CategoryKey,
 } from "@/config/nexpo";
-import { RobotMascot } from "@/components/RobotMascot";
 
 function getOrCreateVoterToken(): string {
   const existing = localStorage.getItem("nexpo_voter_token");
@@ -187,7 +186,11 @@ export default function VotingPage() {
               Vote for your favorite teams across all 3 categories and share quick feedback.
             </p>
           </div>
-          <RobotMascot className="w-20 h-24 shrink-0" />
+          <img
+              src="/nexpo-bot.png"
+              alt="NEXPO Robot"
+              className="w-20 h-24 object-contain shrink-0"
+            />
         </div>
         <div className="h-2 w-full retro-checker mt-4 opacity-60 rounded" />
       </header>

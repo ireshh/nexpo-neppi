@@ -40,7 +40,7 @@ export default function LiveMonitorPage() {
               NEPPI // TUAS EXHIBITION HALL
             </p>
             <h1 className="text-4xl md:text-5xl font-bold tracking-tight">
-              NEXPO <span className="text-[#B5EC16]">2026</span>
+              NEXPO<span className="text-[#B5EC16]">26</span>
             </h1>
           </div>
         </div>

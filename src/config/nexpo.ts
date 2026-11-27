@@ -4,16 +4,16 @@ export interface Team {
 }
 
 export const TEAMS: Team[] = [
-  { id: "team-1", name: "Team 1" },
-  { id: "team-2", name: "Team 2" },
-  { id: "team-3", name: "Team 3" },
-  { id: "team-4", name: "Team 4" },
-  { id: "team-5", name: "Team 5" },
-  { id: "team-6", name: "Team 6" },
-  { id: "team-7", name: "Team 7" },
-  { id: "team-8", name: "Team 8" },
-  { id: "team-9", name: "Team 9" },
-  { id: "team-10", name: "Team 10" },
+  { id: "team-1", name: "Love Light" },
+  { id: "team-2", name: "Hellow Fellow" },
+  { id: "team-3", name: "Little Post" },
+  { id: "team-4", name: "Echo" },
+  { id: "team-5", name: "Cool Loop" },
+  { id: "team-6", name: "Slowboard" },
+  { id: "team-7", name: "Suspy" },
+  { id: "team-8", name: "Annikki" },
+  { id: "team-9", name: "Grammofax" },
+  { id: "team-10", name: "Biocular" },
 ];
 
 export const VOTING_CATEGORIES = [
